@@ -1,0 +1,28 @@
+digraph FactoryPulse {
+ graph [rankdir=TB,bgcolor="white",pad="0.15",nodesep="0.30",ranksep="0.35",fontname="DejaVu Sans",fontsize=12];
+ node [shape=box,style="rounded,filled",fillcolor="#F1F5F9",color="#40566C",fontname="DejaVu Sans",fontsize=11,margin="0.12,0.08"];
+ edge [color="#43576A",fontname="DejaVu Sans",fontsize=9,arrowsize=0.7];
+ dataset [label="MetroPT-3 CSV\nHistorical source; untrusted input",fillcolor="#FFF4DE"];
+ user [label="Local user / evaluator",fillcolor="#FFF4DE"];
+ dashboard [label="Blazor dashboard\nMetric, dates, chart, flags"];
+ subgraph cluster_api { label="ASP.NET Core API — modular monolith"; color="#8195AA"; style="rounded"; fontname="DejaVu Sans"; fontsize=12;
+ imports [label="Import endpoint\nFile and request limits"];
+ query [label="Measurement query endpoint\nMetric, interval, page limit"];
+ parsing [label="CSV parser + validation\nHeader, timestamp, finite values"];
+ rules [label="Threshold evaluation\nDocumented rule version"];
+ normal [label="Normalization\nThree metric/unit mappings"];
+ persist [label="EF Core persistence\nDuplicates, conflicts, import summary"];
+ {rank=same;imports;query} {rank=same;parsing;rules} {rank=same;normal;persist}
+ imports -> parsing [label=" stream"];
+ parsing -> normal [label=" valid rows"];
+ normal -> persist [label=" readings"];
+ query -> persist [label=" bounded query",dir=both];
+ query -> rules [label=" values / flags",dir=both];
+ }
+ db [shape=cylinder,label="PostgreSQL\nEquipment • Measurement • ImportBatch\nUnique measurement identity",fillcolor="#E5F3EA"];
+ dataset -> imports [label=" CSV upload"];
+ user -> dashboard [label=" select filters"];
+ dashboard -> query [label=" HTTP / JSON",dir=both];
+ persist -> db [label=" parameterized operations",dir=both];
+ {rank=same;dataset;user}
+}

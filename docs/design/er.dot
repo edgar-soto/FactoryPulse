@@ -1,0 +1,10 @@
+digraph ER {
+ graph [rankdir=LR,bgcolor="white",pad="0.15",nodesep="0.45",ranksep="0.65",fontname="DejaVu Sans"];
+ node [shape=record,style=filled,fillcolor="#F1F5F9",color="#40566C",fontname="DejaVu Sans",fontsize=10];
+ edge [color="#43576A",fontname="DejaVu Sans",fontsize=9];
+ equipment [label="{Equipment|Id (PK)\lName\lDescription\l}"];
+ batch [label="{ImportBatch|Id (PK)\lSourceName / DOI\lImportedAtUtc\lMappingVersion\lCounts / status\l}"];
+ measurement [label="{Measurement|Id (PK)\lEquipmentId (FK)\lImportBatchId (FK)\lRecordedAt (source clock)\lMetricKey\lValue / Unit\l}"];
+ equipment -> measurement [label="1 to many"];
+ batch -> measurement [label="1 to many"];
+}
