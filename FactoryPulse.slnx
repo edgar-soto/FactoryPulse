@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/FactoryPulse.Api/FactoryPulse.Api.csproj" />
+  <Project Path="tests/FactoryPulse.Tests/FactoryPulse.Tests.csproj" />
+</Solution>
