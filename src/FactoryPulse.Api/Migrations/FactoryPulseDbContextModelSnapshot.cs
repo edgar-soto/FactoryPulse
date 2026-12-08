@@ -42,6 +42,84 @@ namespace FactoryPulse.Api.Migrations
                     b.ToTable("Equipment");
                 });
 
+            modelBuilder.Entity("FactoryPulse.Api.Models.ImportBatch", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AcceptedRows")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ConflictingMeasurements")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DatasetName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("DiagnosticCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("DiagnosticsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("DuplicateMeasurements")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("FileName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTimeOffset>("ImportedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InsertedMeasurements")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("License")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("MappingVersion")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<int>("MissingMeasurements")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RejectedMeasurements")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RejectedRows")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RowsProcessed")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SourceReference")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<int>("WarningRows")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ImportBatches");
+                });
+
             modelBuilder.Entity("FactoryPulse.Api.Models.Measurement", b =>
                 {
                     b.Property<long>("Id")
@@ -54,6 +132,9 @@ namespace FactoryPulse.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<Guid?>("ImportBatchId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("MetricKey")
                         .IsRequired()
@@ -73,6 +154,8 @@ namespace FactoryPulse.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ImportBatchId");
+
                     b.HasIndex("EquipmentId", "MetricKey", "RecordedAt")
                         .IsUnique();
 
@@ -87,7 +170,14 @@ namespace FactoryPulse.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("FactoryPulse.Api.Models.ImportBatch", "ImportBatch")
+                        .WithMany()
+                        .HasForeignKey("ImportBatchId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Equipment");
+
+                    b.Navigation("ImportBatch");
                 });
 
             modelBuilder.Entity("FactoryPulse.Api.Models.Equipment", b =>
