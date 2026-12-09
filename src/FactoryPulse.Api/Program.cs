@@ -7,6 +7,7 @@ var connectionString = builder.Configuration.GetConnectionString("FactoryPulse")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:FactoryPulse using user secrets or an environment variable.");
 builder.Services.AddDbContext<FactoryPulseDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<MetroPtImportService>();
+builder.Services.AddScoped<MeasurementQueryService>();
 builder.Services.AddControllers();
 var app = builder.Build();
 app.MapControllers();
