@@ -9,12 +9,11 @@ From the repository root with the PostgreSQL development database configured and
 ```bash
 dotnet build FactoryPulse.slnx
 dotnet test FactoryPulse.slnx
-ASPNETCORE_ENVIRONMENT=Development dotnet ef migrations add AddImportTracking --project src/FactoryPulse.Api
 ASPNETCORE_ENVIRONMENT=Development dotnet ef database update --project src/FactoryPulse.Api
 ASPNETCORE_ENVIRONMENT=Development dotnet run --project src/FactoryPulse.Api -- --urls http://127.0.0.1:5080
 ```
 
-Generate the migration only once; later checkouts should apply the committed migration rather than generate it again.
+The migration is already committed. Apply it using the database update command above.
 
 In a separate terminal:
 
