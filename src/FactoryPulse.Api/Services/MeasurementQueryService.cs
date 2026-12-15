@@ -5,13 +5,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FactoryPulse.Api.Services;
 
-public sealed class MeasurementQueryService(FactoryPulseDbContext db)
+public sealed class MeasurementQueryService(FactoryPulseDbContext db, ThresholdEvaluationService thresholds)
 {
     public async Task<MeasurementQueryResponse> QueryAsync(MeasurementQuery query,
         CancellationToken cancellationToken = default)
     {
         var items = await BuildQuery(db.Measurements.AsNoTracking(), query).ToListAsync(cancellationToken);
-        return CreatePage(items, query);
+        return thresholds.EvaluatePage(CreatePage(items, query));
     }
 
     // Compose filters before pagination so PostgreSQL performs the work.

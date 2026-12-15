@@ -8,6 +8,9 @@ var connectionString = builder.Configuration.GetConnectionString("FactoryPulse")
 builder.Services.AddDbContext<FactoryPulseDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<MetroPtImportService>();
 builder.Services.AddScoped<MeasurementQueryService>();
+var upperLimit = builder.Configuration.GetValue<double?>("Thresholds:OilTemperatureUpperLimit")
+    ?? throw new InvalidOperationException("Configure Thresholds:OilTemperatureUpperLimit.");
+builder.Services.AddSingleton(new ThresholdEvaluationService(upperLimit));
 builder.Services.AddControllers();
 var app = builder.Build();
 app.MapControllers();
