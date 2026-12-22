@@ -1,0 +1,63 @@
+@if (Items.Count > 0)
+{
+    <div class="chart-legend">
+        <span><i class="legend-line"></i> Measurement (@Items[0].Unit)</span>
+        @if (Threshold is double threshold)
+        {
+            <span><i class="legend-threshold"></i> Demo limit @F(threshold) @Items[0].Unit</span>
+            <span><i class="legend-dot"></i> Above threshold</span>
+        }
+    </div>
+    <div class="chart-grid">
+        <div class="axis-y" aria-hidden="true">
+            @foreach (var i in Enumerable.Range(0, 5))
+            {
+                <span>@F(Top - i * (Top - Bottom) / 4)</span>
+            }
+        </div>
+        <div class="plot-wrap">
+            <svg class="plot" viewBox="0 0 1000 240" preserveAspectRatio="none" role="img"
+                 aria-label="@($"Historical measurement trend in {Items[0].Unit}; {Items.Count} readings. Minimum {F(Items.Min(x => x.Value))}, maximum {F(Items.Max(x => x.Value))}.")">
+                @foreach (var i in Enumerable.Range(0, 5))
+                {
+                    <line x1="0" x2="1000" y1="@(i * 60)" y2="@(i * 60)" class="grid-line" vector-effect="non-scaling-stroke" />
+                }
+                @if (Threshold is double limit)
+                {
+                    <line x1="0" x2="1000" y1="@N(Y(limit))" y2="@N(Y(limit))" class="threshold-line" vector-effect="non-scaling-stroke" />
+                }
+                <polyline points="@Points" class="trend-line" vector-effect="non-scaling-stroke" />
+                @foreach (var item in Items.Where(x => x.Condition == "above_threshold" || Items.Count == 1))
+                {
+                    <circle cx="@N(X(item.RecordedAt))" cy="@N(Y(item.Value))" r="3" class="@(item.Condition == "above_threshold" ? "above-dot" : "normal-dot")" />
+                }
+            </svg>
+            <div class="axis-x"><span>@Items[0].RecordedAt.ToString("HH:mm:ss")</span><span>@Items[^1].RecordedAt.ToString("HH:mm:ss")</span></div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<Measurement> Items { get; set; } = [];
+    private double? Threshold;
+    private double Bottom, Top;
+    protected override void OnParametersSet()
+    {
+        if (Items.Count == 0) return;
+        Threshold = Items.Select(x => x.UpperThreshold).FirstOrDefault(x => x.HasValue);
+        var min = Math.Min(Items.Min(x => x.Value), Threshold ?? double.PositiveInfinity);
+        var max = Math.Max(Items.Max(x => x.Value), Threshold ?? double.NegativeInfinity);
+        var pad = max == min ? Math.Max(0.1, Math.Abs(max) * 0.05) : (max - min) * 0.08;
+        Bottom = min - pad;
+        Top = max + pad;
+    }
+    private double X(DateTime time)
+    {
+        var duration = (Items[^1].RecordedAt - Items[0].RecordedAt).TotalSeconds;
+        return duration > 0 ? (time - Items[0].RecordedAt).TotalSeconds * 1000 / duration : 500;
+    }
+    private double Y(double value) => 240 * (Top - value) / (Top - Bottom);
+    private string Points => string.Join(" ", Items.Select(x => $"{N(X(x.RecordedAt))},{N(Y(x.Value))}"));
+    private static string N(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string F(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
+}

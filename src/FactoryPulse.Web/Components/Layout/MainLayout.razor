@@ -1,0 +1,16 @@
+@inherits LayoutComponentBase
+
+<header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">FP</span><span>FactoryPulse</span></div>
+    <nav aria-label="Main navigation">
+        <NavLink href="" Match="NavLinkMatch.All">Dashboard</NavLink>
+        <NavLink href="imports">Import CSV</NavLink>
+    </nav>
+    <span class="environment">Historical data · Local prototype</span>
+</header>
+<main class="container">
+    @Body
+</main>
+<footer class="footer">
+    MetroPT-3 historical dataset · <a href="https://doi.org/10.24432/C5VW3R" target="_blank" rel="noopener noreferrer">Dataset source</a> · CC BY 4.0
+</footer>

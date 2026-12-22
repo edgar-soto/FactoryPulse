@@ -1,0 +1,181 @@
+@page "/"
+@inject FactoryPulseClient Api
+
+<PageTitle>Dashboard · FactoryPulse</PageTitle>
+
+<section class="page-title">
+    <div>
+        <h1>Equipment monitoring</h1>
+        <p>COMPRESSOR-001 · MetroPT-3 air compressor</p>
+    </div>
+    <a class="button secondary" href="imports">Import CSV</a>
+</section>
+
+<section class="panel filter-panel" aria-label="Measurement filters">
+    <div class="filter-grid">
+        <label>Measurement
+            <select @bind="metric" disabled="@busy">
+                <option value="oil_temperature">Oil temperature (°C)</option>
+                <option value="motor_current">Motor current (A)</option>
+                <option value="pneumatic_panel_pressure">Pneumatic panel pressure (bar)</option>
+            </select>
+        </label>
+        <label>From (optional)
+            <input type="text" @bind="from" placeholder="e.g., 2020-02-01T09:00:00" disabled="@busy" />
+        </label>
+        <label>To (optional)
+            <input type="text" @bind="to" placeholder="e.g., 2020-02-01T10:00:00" disabled="@busy" />
+        </label>
+        <label>Page size
+            <select @bind="limit" disabled="@busy">
+                <option value="100">100</option>
+                <option value="500">500</option>
+                <option value="1000">1000</option>
+            </select>
+        </label>
+        <button disabled="@busy" @onclick="SearchAsync">Apply filters</button>
+        <button class="secondary" disabled="@busy" @onclick="ResetAsync">Reset</button>
+    </div>
+    <p class="hint">Use YYYY-MM-DDTHH:mm:ss. Times are preserved from the source dataset; its timezone is unspecified.</p>
+</section>
+
+@if (busy)
+{
+    <p class="status" role="status">Loading measurements…</p>
+}
+@if (error is not null)
+{
+    <p class="error" role="alert">@error</p>
+}
+@if (page is { } result)
+{
+    <div class="results-heading">
+        <h2>@Label(appliedMetric)</h2>
+        <span>@(result.Count == 0 ? "No matching measurements" : $"Records {result.Offset + 1:N0}–{result.Offset + result.Count:N0}") · current API page</span>
+    </div>
+    @if (result.Count == 0)
+    {
+        <section class="panel empty">No measurements match the requested interval. Adjust the filters or import the MetroPT-3 sample.</section>
+    }
+    else
+    {
+        <section class="stats" aria-label="Current page statistics">
+            <div class="stat"><span>Readings</span><strong>@result.Count.ToString("N0")</strong></div>
+            <div class="stat"><span>Minimum</span><strong>@Format(result.Items.Min(x => x.Value)) <small>@result.Items[0].Unit</small></strong></div>
+            <div class="stat"><span>Maximum</span><strong>@Format(result.Items.Max(x => x.Value)) <small>@result.Items[0].Unit</small></strong></div>
+            <div class="stat alert-stat"><span>Above demo threshold</span><strong>@(result.Items.Any(x => x.UpperThreshold.HasValue) ? result.Items.Count(x => x.Condition == "above_threshold").ToString("N0") : "N/A")</strong></div>
+        </section>
+        <section class="panel chart-panel">
+            <div class="section-head">
+                <h2>Historical trend</h2>
+                <span>@result.Items[0].RecordedAt.ToString("yyyy-MM-dd HH:mm:ss") – @result.Items[^1].RecordedAt.ToString("yyyy-MM-dd HH:mm:ss")</span>
+            </div>
+            <TrendChart Items="result.Items" />
+            @if (result.Items.Any(x => x.UpperThreshold.HasValue))
+            {
+                <p class="notice">The dashed line is a configurable demonstration threshold. Readings above it are not confirmed equipment faults.</p>
+            }
+            else
+            {
+                <p class="hint">No threshold is configured for this measurement type.</p>
+            }
+        </section>
+        <section class="panel table-panel">
+            <div class="section-head"><h2>Measurement details</h2><span>Showing @((tableOffset + 1))–@(Math.Min(tableOffset + TableSize, result.Count)) of @result.Count on this page</span></div>
+            <div class="table-scroll">
+                <table>
+                    <thead><tr><th>Source timestamp</th><th>Value</th><th>Unit</th><th>Condition</th></tr></thead>
+                    <tbody>
+                    @foreach (var item in result.Items.Skip(tableOffset).Take(TableSize))
+                    {
+                        <tr>
+                            <td>@item.RecordedAt.ToString("yyyy-MM-dd HH:mm:ss.ffffff").TrimEnd('0').TrimEnd('.')</td>
+                            <td class="numeric">@Format(item.Value)</td>
+                            <td>@item.Unit</td>
+                            <td><span class="condition @item.Condition">@ConditionLabel(item.Condition)</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination">
+                <button class="secondary" disabled="@(busy || tableOffset == 0)" @onclick="PreviousRows">Previous rows</button>
+                <button class="secondary" disabled="@(busy || tableOffset + TableSize >= result.Count)" @onclick="NextRows">Next rows</button>
+            </div>
+        </section>
+    }
+    <div class="pagination page-nav">
+        <button class="secondary" disabled="@(busy || result.Offset == 0)" @onclick="PreviousPageAsync">Previous API page</button>
+        <span>Page offset @result.Offset.ToString("N0")</span>
+        <button class="secondary" disabled="@(busy || !result.HasMore || result.Offset + result.Count > 1_000_000)" @onclick="NextPageAsync">Next API page</button>
+    </div>
+}
+
+@code {
+    private const int TableSize = 15;
+    private string metric = "oil_temperature";
+    private string from = "";
+    private string to = "";
+    private int limit = 1000;
+    private string appliedMetric = "oil_temperature";
+    private string? appliedFrom, appliedTo;
+    private int appliedLimit = 1000;
+    private int tableOffset;
+    private MeasurementPage? page;
+    private string? error;
+    private bool busy;
+
+    protected override Task OnInitializedAsync() => SearchAsync();
+
+    private Task SearchAsync()
+    {
+        appliedMetric = metric;
+        appliedFrom = from.Trim();
+        appliedTo = to.Trim();
+        appliedLimit = limit;
+        return LoadAsync(0);
+    }
+
+    private Task ResetAsync()
+    {
+        metric = "oil_temperature"; from = ""; to = ""; limit = 1000;
+        return SearchAsync();
+    }
+
+    private Task PreviousPageAsync() => LoadAsync(Math.Max(0, (page?.Offset ?? 0) - appliedLimit));
+    private Task NextPageAsync() => page is { HasMore: true } p ? LoadAsync(p.Offset + p.Count) : Task.CompletedTask;
+    private void PreviousRows() => tableOffset = Math.Max(0, tableOffset - TableSize);
+    private void NextRows() { if (page is not null && tableOffset + TableSize < page.Count) tableOffset += TableSize; }
+
+    private async Task LoadAsync(int offset)
+    {
+        if (busy) return;
+        busy = true;
+        error = null;
+        page = null;
+        tableOffset = 0;
+        try
+        {
+            page = await Api.GetMeasurementsAsync(appliedMetric, appliedFrom, appliedTo, appliedLimit, offset);
+        }
+        catch (InvalidOperationException ex) { error = ex.Message; }
+        catch (HttpRequestException) { error = "The measurement API could not be reached. Confirm that it is running."; }
+        catch (TaskCanceledException) { error = "The request timed out. Try again."; }
+        catch (System.Text.Json.JsonException) { error = "The API returned an unexpected response."; }
+        finally { busy = false; }
+    }
+
+    private static string Label(string key) => key switch
+    {
+        "motor_current" => "Motor current",
+        "pneumatic_panel_pressure" => "Pneumatic panel pressure",
+        _ => "Oil temperature"
+    };
+    private static string Format(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    private static string ConditionLabel(string condition) => condition switch
+    {
+        "above_threshold" => "Above threshold",
+        "within_threshold" => "Within threshold",
+        _ => "Not evaluated"
+    };
+}
