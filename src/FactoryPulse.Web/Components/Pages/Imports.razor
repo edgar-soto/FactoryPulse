@@ -1,0 +1,104 @@
+@page "/imports"
+@inject FactoryPulseClient Api
+
+<PageTitle>Import CSV · FactoryPulse</PageTitle>
+<section class="page-title">
+    <div><h1>Import historical measurements</h1><p>Upload an original-layout MetroPT-3 CSV sample.</p></div>
+    <a class="button secondary" href="/">View dashboard</a>
+</section>
+<section class="panel upload-panel">
+    <h2>Select a CSV file</h2>
+    <p>Files must use the original MetroPT-3 header, with up to 10,000 data rows and 20 MB per file. Do not upload confidential or proprietary data.</p>
+    <label class="file-label">CSV file
+        <InputFile OnChange="SelectFile" accept=".csv,text/csv" disabled="@busy" />
+    </label>
+    @if (selected is not null)
+    {
+        <p class="hint">@selected.Name · @selected.Size.ToString("N0") bytes</p>
+    }
+    <button @onclick="ImportAsync" disabled="@(busy || selected is null)">@((busy ? "Importing…" : "Import measurements"))</button>
+    @if (busy)
+    {
+        <p role="status">Waiting for validation and database processing. Do not close this page.</p>
+    }
+    @if (error is not null)
+    {
+        <p class="error" role="alert">@error</p>
+    }
+</section>
+
+@if (summary is { } result)
+{
+    <section class="panel" aria-live="polite">
+        <div class="section-head"><h2>Import results</h2><span>API processing: @((result.ElapsedMilliseconds / 1000.0).ToString("0.000")) s</span></div>
+        <p class="@(result.RejectedRows > 0 || result.ConflictingMeasurements > 0 ? "notice" : "status")">Processing completed. Review the record counts before using the data.</p>
+        <div class="stats">
+            <div class="stat"><span>Rows processed</span><strong>@result.RowsProcessed.ToString("N0")</strong></div>
+            <div class="stat"><span>Accepted rows</span><strong>@result.AcceptedRows.ToString("N0")</strong></div>
+            <div class="stat"><span>Rejected rows</span><strong>@result.RejectedRows.ToString("N0")</strong></div>
+            <div class="stat"><span>New measurements</span><strong>@result.InsertedMeasurements.ToString("N0")</strong></div>
+            <div class="stat"><span>Duplicates skipped</span><strong>@result.DuplicateMeasurements.ToString("N0")</strong></div>
+            <div class="stat"><span>Conflicting measurements</span><strong>@result.ConflictingMeasurements.ToString("N0")</strong></div>
+            <div class="stat"><span>Missing measurements</span><strong>@result.MissingMeasurements.ToString("N0")</strong></div>
+            <div class="stat"><span>Rejected measurements</span><strong>@result.RejectedMeasurements.ToString("N0")</strong></div>
+        </div>
+        <dl class="details">
+            <dt>File</dt><dd>@result.FileName</dd>
+            <dt>Dataset / license</dt><dd>@result.DatasetName · @result.License</dd>
+            <dt>Mapping version</dt><dd>@result.MappingVersion</dd>
+            <dt>Batch ID</dt><dd>@result.Id</dd>
+            <dt>Imported (UTC)</dt><dd>@result.ImportedAtUtc.ToUniversalTime().ToString("yyyy-MM-dd HH:mm:ss 'UTC'")</dd>
+            <dt>SHA-256</dt><dd class="digest">@result.Sha256</dd>
+        </dl>
+        <p class="hint">Accepted rows may include duplicates or conflicts. Conflicts retain the existing value; they do not overwrite measurements.</p>
+        @if (result.DiagnosticCount > 0)
+        {
+            <h3>Diagnostics (@result.DiagnosticCount)</h3>
+            <div class="table-scroll">
+                <table><thead><tr><th>Row</th><th>Code</th><th>Metric</th><th>Message</th></tr></thead><tbody>
+                    @foreach (var diagnostic in result.Diagnostics)
+                    {
+                        <tr><td>@diagnostic.Row</td><td>@diagnostic.Code</td><td>@diagnostic.Metric</td><td>@diagnostic.Message
+                        @if (diagnostic.ExistingValue is { } original && diagnostic.IncomingValue is { } incoming)
+                        {
+                            <span> Existing: @original.ToString("G17", CultureInfo.InvariantCulture); incoming: @incoming.ToString("G17", CultureInfo.InvariantCulture).</span>
+                        }
+                        </td></tr>
+                    }
+                </tbody></table>
+            </div>
+            @if (result.DiagnosticsTruncated) { <p class="hint">Only a bounded diagnostic subset is shown.</p> }
+        }
+        <a class="button" href="/">View stored measurements</a>
+    </section>
+}
+
+@code {
+    private IBrowserFile? selected;
+    private ImportSummary? summary;
+    private string? error;
+    private bool busy;
+
+    private void SelectFile(InputFileChangeEventArgs args)
+    {
+        if (busy) return;
+        selected = args.File;
+        summary = null;
+        error = null;
+    }
+
+    private async Task ImportAsync()
+    {
+        if (busy || selected is null) return;
+        busy = true;
+        error = null;
+        summary = null;
+        try { summary = await Api.ImportAsync(selected); }
+        catch (InvalidOperationException ex) { error = ex.Message; }
+        catch (HttpRequestException) { error = "The import API could not be reached. Check the API and database before retrying."; }
+        catch (IOException) { error = "The selected file could not be read. Select it again."; }
+        catch (TaskCanceledException) { error = "The request timed out. Check the database before retrying; completion may be uncertain."; }
+        catch (System.Text.Json.JsonException) { error = "The API returned an unexpected response. Check the import history before retrying."; }
+        finally { busy = false; }
+    }
+}

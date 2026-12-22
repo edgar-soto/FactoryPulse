@@ -16,4 +16,7 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../src/FactoryPulse.Api/FactoryPulse.Api.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FactoryPulse.Web\FactoryPulse.Web.csproj" />
+  </ItemGroup>
 </Project>
